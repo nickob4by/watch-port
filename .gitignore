@@ -1,0 +1,10 @@
+node_modules/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+.env*
+.codex/
+.codex-attachments/
+threejs.toml
+masks.py
+process-clips.py
