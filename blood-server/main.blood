@@ -58,18 +58,94 @@ fn join_details(items: Vec<str>) -> str {
     out
 }
 
-pub fn render_index() -> http.SafeHtml {
+fn escape_json_for_script(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    let i: u64 = 0u64
+    while i < s.len() {
+        let ch = s.byte(i)
+        if ch == 60u8 {
+            out.push_str("\\u003c")
+        } else {
+            out.push_byte(ch)
+        }
+        i = i + 1u64
+    }
+    try {
+        out.to_str()?
+    } catch {
+        std.Malformed { .. } => s.clone(),
+    }
+}
+
+fn fnv1a_hex(s: str) -> str {
+    let h: u64 = 2_166_136_261u64
+    let i: u64 = 0u64
+    while i < s.len() {
+        let b: u64 = s.byte(i).to_u64()
+        h = (h ^ b) & 0xffff_ffffu64
+        h = (h * 16_777_619u64) & 0xffff_ffffu64
+        i = i + 1u64
+    }
+    let digits = "0123456789abcdef"
+    let out = std.bytes.Bytes.with_capacity(8u64)
+    let shift: u64 = 28u64
+    let step: u64 = 0u64
+    while step < 8u64 {
+        let nibble = (h >> shift) & 15u64
+        out.push_byte(digits.byte(nibble))
+        if shift >= 4u64 { shift = shift - 4u64 }
+        step = step + 1u64
+    }
+    try {
+        out.to_str()?
+    } catch {
+        std.Malformed { .. } => "00000000",
+    }
+}
+
+fn asset_version(static_dir: str, file: str) -> str needs { std.sys.Fs } {
+    try {
+        let content = std.sys.Fs.read_text("$static_dir/$file")?
+        if content.is_empty() { "dev" } else { fnv1a_hex(content) }
+    } catch {
+        std.sys.IoError { .. } => "dev",
+        std.Malformed { .. } => "dev",
+    }
+}
+
+fn resolve_static_dir() -> str needs { std.sys.Fs } {
+    if std.sys.Fs.exists("static") ?? false { "static" } else { "blood-server/static" }
+}
+
+fn resolve_public_dir() -> str needs { std.sys.Fs } {
+    if std.sys.Fs.exists("../public") ?? false { "../public" } else { "public" }
+}
+
+pub fn render_index(static_dir: str = "static") -> http.SafeHtml needs { std.sys.Fs } {
+    let style_v = asset_version(static_dir, "style.css")
+    let app_v = asset_version(static_dir, "app.js")
     let list = watches()
     let first = list[0]
     let total = pad2(list.len())
-    let json_data = std.json.encode(list)
+    let json_data = escape_json_for_script(std.json.encode(list))
 
     let b = http.HtmlBuf.new()
     b.raw("<!doctype html>\n<html lang=\"en\">\n<head>\n")
     b.raw("<meta charset=\"utf-8\">\n")
     b.raw("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
     b.raw("<title>Time Kept — Private Watch Collection</title>\n")
-    b.raw("<link rel=\"stylesheet\" href=\"/static/style.css\">\n")
+    b.raw("<meta name=\"description\" content=\"Time Kept — A curated private collection of vintage Seiko and Citizen watches with interactive scroll scrubbing.\">\n")
+    b.raw("<meta name=\"theme-color\" content=\"#090a09\">\n")
+    b.raw("<meta property=\"og:type\" content=\"website\">\n")
+    b.raw("<meta property=\"og:title\" content=\"Time Kept — Private Watch Collection\">\n")
+    b.raw("<meta property=\"og:description\" content=\"A curated private collection of vintage Seiko and Citizen watches.\">\n")
+    b.raw("<meta property=\"og:image\" content=\"/chronograph-hd.jpg\">\n")
+    b.raw("<meta name=\"twitter:card\" content=\"summary_large_image\">\n")
+    b.raw("<link rel=\"icon\" type=\"image/svg+xml\" href=\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2032%2032%27%3E%3Crect%20width%3D%2732%27%20height%3D%2732%27%20rx%3D%278%27%20fill%3D%27%23090a09%27%2F%3E%3Ccircle%20cx%3D%2716%27%20cy%3D%2716%27%20r%3D%2710%27%20fill%3D%27none%27%20stroke%3D%27%23d4af63%27%20stroke-width%3D%271.5%27%2F%3E%3Cpath%20d%3D%27M16%2010v6l4%202.5%27%20fill%3D%27none%27%20stroke%3D%27%23d4af63%27%20stroke-width%3D%271.5%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fsvg%3E\">\n")
+    b.raw("<link rel=\"preload\" as=\"image\" href=\"/chronograph-hd.jpg\" fetchpriority=\"high\">\n")
+    b.raw("<link rel=\"stylesheet\" href=\"/static/style.css?v=")
+    b.text(style_v)
+    b.raw("\">\n")
     b.raw("</head>\n<body>\n<main>\n<section>\n")
 
     b.raw("<header>\n<b>Time <em>Kept</em></b>\n<span>Private collection</span>\n")
@@ -118,7 +194,9 @@ pub fn render_index() -> http.SafeHtml {
     b.raw("<script id=\"watch-data\" type=\"application/json\">")
     b.raw(json_data)
     b.raw("</script>\n")
-    b.raw("<script src=\"/static/app.js\" defer></script>\n")
+    b.raw("<script src=\"/static/app.js?v=")
+    b.text(app_v)
+    b.raw("\" defer></script>\n")
     b.raw("</body>\n</html>\n")
     b.finish()
 }
@@ -147,8 +225,41 @@ fn is_safe_single_name(name: str) -> bool {
     true
 }
 
-fn serve_watch_file(dir: str, name: str, req: http.Request, cache: str) -> http.Response needs { std.sys.Fs } {
-    if !is_safe_single_name(name) {
+fn to_ascii_lower_byte(b: u8) -> u8 {
+    if b >= 65u8 && b <= 90u8 { b + 32u8 } else { b }
+}
+
+fn ends_with_ascii_ci(name: str, suffix: str) -> bool {
+    let nlen = name.len()
+    let slen = suffix.len()
+    if nlen < slen { return false }
+    let start = nlen - slen
+    let i: u64 = 0u64
+    while i < slen {
+        if to_ascii_lower_byte(name.byte(start + i)) != to_ascii_lower_byte(suffix.byte(i)) {
+            return false
+        }
+        i = i + 1u64
+    }
+    true
+}
+
+fn has_allowed_ext(name: str, is_static: bool) -> bool {
+    if is_static {
+        return ends_with_ascii_ci(name, ".css")
+            || ends_with_ascii_ci(name, ".js")
+    }
+    ends_with_ascii_ci(name, ".mp4")
+        || ends_with_ascii_ci(name, ".jpg")
+        || ends_with_ascii_ci(name, ".jpeg")
+        || ends_with_ascii_ci(name, ".webp")
+        || ends_with_ascii_ci(name, ".png")
+        || ends_with_ascii_ci(name, ".ico")
+        || ends_with_ascii_ci(name, ".svg")
+}
+
+fn serve_watch_file(dir: str, name: str, is_static: bool, req: http.Request, cache: str) -> http.Response needs { std.sys.Fs } {
+    if !is_safe_single_name(name) || !has_allowed_ext(name, is_static) {
         return http.Response.text(404, "not found\n")
     }
     let root = std.path.OsPath.from_str(dir)
@@ -164,6 +275,7 @@ layer WatchApp: http.App needs { std.sys.Fs } {
         b.add(.Head, "/static/{file}", 4)?
         b.add(.Get, "/{file}", 5)?
         b.add(.Head, "/{file}", 6)?
+        b.add(.Head, "/api/watches", 7)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
@@ -171,15 +283,15 @@ layer WatchApp: http.App needs { std.sys.Fs } {
             return answer
         }
         match req.route_id {
-            0 | 1 => http.Response.html(200, render_index())
-            2 => http.Response.json(200, watches())
+            0 | 1 => http.Response.html(200, render_index(resolve_static_dir()))
+            2 | 7 => http.Response.json(200, watches())
             3 | 4 => {
                 let name = req.param(0) ?? ""
-                serve_watch_file("static", name, req, "no-cache")
+                serve_watch_file(resolve_static_dir(), name, true, req, "no-cache")
             }
             5 | 6 => {
                 let name = req.param(0) ?? ""
-                serve_watch_file("../public", name, req, "public, max-age=86400")
+                serve_watch_file(resolve_public_dir(), name, false, req, "public, max-age=86400")
             }
             _ => http.Response.text(404, "not found\n")
         }
@@ -188,11 +300,26 @@ layer WatchApp: http.App needs { std.sys.Fs } {
 
 fn export_static(dir: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     std.sys.Fs.make_dir_all("$dir/api")?
-    let html = render_index().into_str()
+    let static_dir = resolve_static_dir()
+    let html = render_index(static_dir).into_str()
     let data = std.json.encode(watches())
     std.sys.write_text("$dir/index.html", html)?
     std.sys.write_text("$dir/api/watches.json", data)?
     std.sys.Stdio.eprintln("Exported static assets to $dir")
+}
+
+fn parse_port(raw: str) -> u16 {
+    let parsed = try {
+        std.num.parse_u64(raw.trim())?
+    } catch {
+        std.Malformed { .. } => 0u64,
+        std.Overflow { .. } => 0u64,
+    }
+    if parsed >= 1u64 && parsed <= 65535u64 {
+        parsed.to_u16()
+    } else {
+        3000u16
+    }
 }
 
 pub fn main() fails { std.sys.IoError, http.RouteConflict } {
@@ -203,23 +330,40 @@ pub fn main() fails { std.sys.IoError, http.RouteConflict } {
             export_static(out_dir)?
             return
         }
-        let port: u16 = 3000u16
-        let listener = http.listen(port)?
+        let port: u16 = match std.sys.Env.var("PORT") {
+            .Some(raw) => parse_port(raw),
+            .None => 3000u16,
+        }
+        let host_raw = match std.sys.Env.var("HOST") {
+            .Some(h) => h.trim(),
+            .None => "127.0.0.1",
+        }
+        let bind_all = host_raw == "0.0.0.0"
+        let display_host = if bind_all { "0.0.0.0" } else { "127.0.0.1" }
+        let static_dir = resolve_static_dir()
+        let public_dir = resolve_public_dir()
+        let listener = if bind_all {
+            http.listen_on(http.ANY_ADDR, port)?
+        } else {
+            http.listen(port)?
+        }
         defer { std.sys.Net.close(move listener) ?? () }
         let signals = std.sys.Signals.open([.Int, .Term])?
         defer signals.close() ?? ()
-        std.sys.Stdio.eprintln("Time Kept (Blood) listening at http://127.0.0.1:$port")
+        std.sys.Stdio.eprintln("Time Kept (Blood) listening at http://$display_host:$port (static=$static_dir, public=$public_dir)")
         http.serve_on_signals(listener, signals, http.ServeOptions {}, { _ => .Continue })?
     }
 }
 
 test "renders watch catalog html" {
-    let html = render_index().into_str()
-    assert html.contains("Time <em>Kept</em>")
-    assert html.contains("chronograph-hd.jpg")
-    assert html.contains("military-hd.jpg")
-    assert html.contains("citizen-hd.jpg")
-    assert html.contains("/static/app.js")
+    provide { std.sys.MemFs } {
+        let html = render_index().into_str()
+        assert html.contains("Time <em>Kept</em>")
+        assert html.contains("chronograph-hd.jpg")
+        assert html.contains("military-hd.jpg")
+        assert html.contains("citizen-hd.jpg")
+        assert html.contains("/static/app.js")
+    }
 }
 
 test "watch list has three pieces" {
@@ -237,5 +381,60 @@ test "routes compile and serve index and api" {
         assert api.status == 200u16
         let missing = http.call(.Get, "/nope/nested/path")
         assert missing.status == 404u16
+    }
+}
+
+test "is_safe_single_name validates single path segments" {
+    assert is_safe_single_name("app.js")
+    assert is_safe_single_name("chronograph-hd.jpg")
+    assert !is_safe_single_name("")
+    assert !is_safe_single_name(".")
+    assert !is_safe_single_name("..")
+    assert !is_safe_single_name("a/b")
+    assert !is_safe_single_name("a\\b")
+    let nb = std.bytes.Bytes.new()
+    nb.push_byte(97u8)
+    nb.push_byte(0u8)
+    nb.push_byte(98u8)
+    let with_nul = nb.to_str()?
+    assert !is_safe_single_name(with_nul)
+}
+
+test "has_allowed_ext enforces static and public allowlists" {
+    assert has_allowed_ext("style.css", true)
+    assert has_allowed_ext("app.JS", true)
+    assert !has_allowed_ext("notes.txt", true)
+    assert !has_allowed_ext("photo.jpg", true)
+    assert has_allowed_ext("clip.mp4", false)
+    assert has_allowed_ext("poster.JPG", false)
+    assert has_allowed_ext("thumb.webp", false)
+    assert has_allowed_ext("icon.svg", false)
+    assert !has_allowed_ext("watches.json", false)
+    assert !has_allowed_ext(".env", false)
+}
+
+test "escape_json_for_script escapes closing script tags" {
+    let raw = "{\"note\":\"</script><b>\"}"
+    let escaped = escape_json_for_script(raw)
+    assert !escaped.contains("</script>")
+    assert escaped.contains("\\u003c/script>")
+    assert escaped.contains("\\u003cb>")
+}
+
+test "fnv1a_hex returns deterministic hex digest" {
+    let a = fnv1a_hex("body { color: gold; }")
+    let b = fnv1a_hex("body { color: gold; }")
+    let c = fnv1a_hex("body { color: silver; }")
+    assert a.len() == 8u64
+    assert a == b
+    assert a != c
+}
+
+test "head routes return 200 for index and api" {
+    provide { std.sys.MemFs, WatchApp } {
+        let index = http.call(.Head, "/")
+        assert index.status == 200u16
+        let api = http.call(.Head, "/api/watches")
+        assert api.status == 200u16
     }
 }

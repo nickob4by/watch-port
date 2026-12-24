@@ -38,24 +38,50 @@
   let touch = animate && coarseQuery.matches;
   let quality = touch ? "touch" : largeQuery.matches ? "large" : "scroll";
 
-  function applySources() {
-    videos.forEach((clip, i) => {
-      const w = pieces[i];
+  function syncSources(i, neighbor) {
+    let srcChanged = false;
+    videos.forEach((clip, idx) => {
+      const w = pieces[idx];
+      const isWanted = idx === i || idx === neighbor;
+      clip.hidden = idx !== i;
+      clip.preload = isWanted ? "auto" : "none";
       clip.dataset.touch = String(quality === "touch");
-      clip.poster = "/" + w.file + "-hd.jpg";
-      if (animate && !failed[i]) {
-        const nextSrc = "/" + w.file + "-" + quality + ".mp4";
-        if (clip.getAttribute("src") !== nextSrc) {
-          clip.setAttribute("src", nextSrc);
+      const posterPath = "/" + w.file + "-hd.jpg";
+      if (clip.getAttribute("poster") !== posterPath) {
+        clip.setAttribute("poster", posterPath);
+      }
+      const nextSrc = "/" + w.file + "-" + quality + ".mp4";
+      const curSrc = clip.getAttribute("src");
+      if (!animate || failed[idx]) {
+        if (curSrc !== null) {
+          clip.removeAttribute("src");
+          clip.dataset.unlocked = "false";
+          clip.load();
         }
-      } else if (clip.hasAttribute("src")) {
+      } else if (isWanted) {
+        if (curSrc !== nextSrc) {
+          clip.setAttribute("src", nextSrc);
+          clip.dataset.unlocked = "false";
+          srcChanged = true;
+        }
+      } else if (curSrc !== null && curSrc !== nextSrc) {
         clip.removeAttribute("src");
+        clip.dataset.unlocked = "false";
         clip.load();
       }
     });
+    if (srcChanged) {
+      if (unlockDone) {
+        unlockDone = false;
+        attachUnlock();
+      }
+      if (hasUserGesture) {
+        unlockVideos();
+      }
+    }
   }
 
-  function renderCard(i) {
+  function renderCard(i, animateSwap) {
     const w = pieces[i];
     if (!w || !article) return;
 
@@ -78,9 +104,15 @@
 
     counterEl.textContent = " " + pad2(i + 1) + "\u3000/\u3000" + pad2(count) + " ";
 
-    article.classList.add("swap");
-    void article.offsetWidth;
-    article.classList.remove("swap");
+    if (animateSwap && animate && typeof article.animate === "function") {
+      article.animate(
+        [
+          { opacity: 0, translate: "0 12px" },
+          { opacity: 1, translate: "0 0" },
+        ],
+        { duration: 550, easing: "ease-out" },
+      );
+    }
   }
 
   function seek(i) {
@@ -97,26 +129,20 @@
     }
   }
 
-  function setPreload(i, neighbor) {
-    videos.forEach((clip, idx) => {
-      clip.hidden = idx !== i;
-      clip.preload = idx === i || idx === neighbor ? "auto" : "none";
-    });
-  }
-
   function draw(progress) {
     const i = clamp(Math.floor(progress), 0, count - 1);
     const p = progress - i;
-    if (active !== i) {
+    const changedActive = active !== i;
+    if (changedActive) {
+      const shouldAnimate = active !== -1;
       active = i;
-      renderCard(i);
-      setPreload(i, warmed);
+      renderCard(i, shouldAnimate);
     }
     // Buffer the approaching watch while the current one is still visible.
     const neighbor = p > 0.55 ? i + 1 : p < 0.25 ? i - 1 : i;
-    if (neighbor !== warmed) {
+    if (changedActive || neighbor !== warmed) {
       warmed = neighbor;
-      setPreload(i, neighbor);
+      syncSources(i, neighbor);
     }
     const clip = videos[i];
     if (!clip) return;
@@ -190,26 +216,46 @@
   }
 
   let unlockDone = false;
+  let unlockAttached = false;
+  let hasUserGesture = false;
+  function attachUnlock() {
+    if (unlockAttached) return;
+    unlockAttached = true;
+    window.addEventListener("touchstart", unlockVideos, { passive: true });
+    window.addEventListener("pointerdown", unlockVideos, { passive: true });
+    window.addEventListener("click", unlockVideos, { passive: true });
+  }
   function detachUnlock() {
-    if (!unlockDone) return;
+    if (!unlockAttached) return;
+    unlockAttached = false;
     window.removeEventListener("touchstart", unlockVideos);
     window.removeEventListener("pointerdown", unlockVideos);
     window.removeEventListener("click", unlockVideos);
   }
-  function unlockVideos() {
+  function unlockVideos(e) {
+    if (e) hasUserGesture = true;
     if (unlockDone || !animate) return;
-    videos.forEach((clip, i) => {
-      if (failed[i] || !clip.getAttribute("src") || clip.dataset.unlocked === "true") return;
+    videos.forEach((clip, idx) => {
+      const startedSrc = clip.getAttribute("src");
+      if (
+        failed[idx] ||
+        !startedSrc ||
+        clip.dataset.unlocked === "true" ||
+        (idx !== active && idx !== warmed)
+      ) {
+        return;
+      }
       clip.muted = true;
       clip.defaultMuted = true;
       clip.playsInline = true;
       const p = clip.play();
       if (p && typeof p.then === "function") {
         p.then(() => {
+          if (clip.getAttribute("src") !== startedSrc) return;
           clip.dataset.unlocked = "true";
           clip.pause();
-          seek(i);
-          if (videos.every((v, idx) => failed[idx] || v.dataset.unlocked === "true")) {
+          seek(idx);
+          if (videos.every((v, i) => failed[i] || v.dataset.unlocked === "true")) {
             unlockDone = true;
             detachUnlock();
           }
@@ -227,14 +273,13 @@
       if (!failed[i]) {
         failed[i] = true;
         clip.removeAttribute("src");
+        clip.dataset.unlocked = "false";
         clip.load();
       }
     });
   });
 
-  window.addEventListener("touchstart", unlockVideos, { passive: true });
-  window.addEventListener("pointerdown", unlockVideos, { passive: true });
-  window.addEventListener("click", unlockVideos, { passive: true });
+  attachUnlock();
 
   prevBtn?.addEventListener("click", () => go(active - 1));
   nextBtn?.addEventListener("click", () => go(active + 1));
@@ -248,7 +293,7 @@
     animate = motionQuery.matches;
     touch = animate && coarseQuery.matches;
     quality = touch ? "touch" : largeQuery.matches ? "large" : "scroll";
-    applySources();
+    syncSources(active, warmed);
     onScroll();
   }
 
@@ -258,6 +303,7 @@
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onScroll, { passive: true });
 
-  applySources();
-  onScroll();
+  position = scrollProgress() * count;
+  destination = position;
+  draw(position);
 })();

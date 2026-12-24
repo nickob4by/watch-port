@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check JavaScript syntax
+        run: node --check blood-server/static/app.js
+
+      - name: Validate vercel.json
+        run: python3 -m json.tool vercel.json > /dev/null
+
+      - name: Verify exported artifacts and media assets
+        run: |
+          python3 - <<'PY'
+          import glob
+          import json
+          import os
+          import sys
+
+          index_path = "blood-server/dist/index.html"
+          watches_path = "blood-server/dist/api/watches.json"
+
+          for path in (index_path, watches_path):
+              if not os.path.isfile(path) or os.path.getsize(path) == 0:
+                  sys.exit(f"Missing or empty artifact: {path}")
+
+          with open(watches_path, "r", encoding="utf-8") as f:
+              watches = json.load(f)
+
+          if not isinstance(watches, list) or len(watches) != 3:
+              sys.exit(f"Expected 3 entries in {watches_path}, got {len(watches) if isinstance(watches, list) else type(watches).__name__}")
+
+          unused_hd = sorted(glob.glob("public/*-hd.mp4"))
+          if unused_hd:
+              sys.exit(f"Unreferenced *-hd.mp4 files found: {', '.join(unused_hd)}")
+
+          required_suffixes = ("-hd.jpg", "-scroll.mp4", "-touch.mp4", "-large.mp4")
+          missing = []
+          for entry in watches:
+              prefix = entry.get("file")
+              if not prefix:
+                  sys.exit(f"Entry missing 'file' field: {entry!r}")
+              for suffix in required_suffixes:
+                  asset = os.path.join("public", f"{prefix}{suffix}")
+                  if not os.path.isfile(asset) or os.path.getsize(asset) == 0:
+                      missing.append(asset)
+
+          if missing:
+              sys.exit(f"Missing or empty media assets: {', '.join(missing)}")
+
+          print(f"Verified {len(watches)} watch entries and {len(watches) * len(required_suffixes)} media assets.")
+          PY
+
+      - name: Verify Vercel build command output
+        run: |
+          BUILD_CMD="$(python3 -c 'import json; print(json.load(open("vercel.json"))["buildCommand"])')"
+          rm -rf dist
+          sh -c "$BUILD_CMD"
+          for path in dist/index.html dist/api/watches.json dist/static/app.js dist/static/style.css; do
+            test -s "$path" || { echo "Missing or empty build output: $path"; exit 1; }
+          done
+          echo "Vercel buildCommand produced all expected outputs."

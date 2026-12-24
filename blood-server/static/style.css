@@ -70,6 +70,7 @@ header a {
 .stage {
   position: absolute;
   inset: 0 0 0 40%;
+  -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 81%, transparent);
   mask-image: linear-gradient(transparent, #000 18%, #000 81%, transparent);
 }
 article {
@@ -78,9 +79,6 @@ article {
   left: 7%;
   transform: translateY(-50%);
   animation: show 0.55s ease-out;
-}
-article.swap {
-  animation: none;
 }
 @keyframes show {
   from {
@@ -175,6 +173,13 @@ nav button {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black 4%,
+    black 96%,
+    transparent
+  );
   mask-image: linear-gradient(
     90deg,
     transparent,
@@ -274,6 +279,13 @@ footer::after {
     from 0deg at 50% 365%,
     #dcc69c55 0deg 0.085deg,
     transparent 0.085deg 1.5deg
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 53% 320% at 50% 365%,
+    transparent 93%,
+    black 94%,
+    black 99.7%,
+    transparent 100%
   );
   mask-image: radial-gradient(
     ellipse 53% 320% at 50% 365%,

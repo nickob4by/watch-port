@@ -9,16 +9,15 @@ Live site: [https://watch-port.vercel.app/](https://watch-port.vercel.app/)
 - **Server & SSR:** `blood-server/main.blood` (native HTTP binary using Blood's `http` package with `206 Partial Content` byte-range video serving, `ETag`, `Cache-Control`, and path validation)
 - **Data source:** `watches()` in `blood-server/main.blood` (served live at `/api/watches` and exported to `blood-server/dist/api/watches.json`)
 - **Frontend:** `blood-server/static/style.css` and `blood-server/static/app.js` (~15 KB raw / ~5 KB gzip total with HTML)
-- **Media:** `public/` (posters and scroll/touch/large/HD MP4 variants)
+- **Media:** `public/` (~30 MB total: `*-hd.jpg` posters and `*-scroll`, `*-touch`, and `*-large` MP4 variants; unreferenced `*-hd.mp4` files removed)
 
 ## Local development
 
+Run the full check, lint, test, release build, and static export pipeline from the repo root:
+
 ```sh
-cd blood-server
-blood check
-blood test
-blood build watch_port.main -o watch-port-server --release
-./watch-port-server
+./scripts/build.sh
+./blood-server/watch-port-server
 ```
 
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000).
@@ -28,9 +27,7 @@ Open [http://127.0.0.1:3000](http://127.0.0.1:3000).
 Vercel serves the Blood-exported static files directly from CDN (`vercel.json` skips `npm install` and serverless functions):
 
 ```sh
-cd blood-server
-./watch-port-server --export dist
-chmod 644 dist/index.html dist/api/watches.json
+./scripts/build.sh
 ```
 
 Then commit and push to `main`.
