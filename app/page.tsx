@@ -22,7 +22,12 @@ export default function Home() {
   function seek(i: number) {
     const clip = videos.current[i];
     if (!clip || clip.seeking || !Number.isFinite(clip.duration)) return;
-    const target = targets.current[i] * (clip.duration - frame);
+    const time = targets.current[i] * (clip.duration - frame);
+    // Seek inside the frame, away from rounding boundaries in mobile decoders.
+    const target =
+      clip.dataset.touch === "true"
+        ? (Math.round(time / frame) + 0.5) * frame
+        : time;
     if (Math.abs(clip.currentTime - target) > frame / 2)
       clip.currentTime = target;
   }
@@ -85,23 +90,39 @@ export default function Home() {
             seek(i);
           }
         }
-        // Keep native momentum. Smooth only the playhead between sparse touch events.
+        // A critically damped playhead preserves velocity between touch samples.
         let position = 0,
           destination = 0,
+          velocity = 0,
           pending = 0,
           last = 0;
         function tick(now: number) {
           const dt = Math.max(1, Math.min(50, now - last));
           last = now;
-          position += (destination - position) * (1 - Math.exp(-dt / 55));
-          if (Math.abs(destination - position) < 0.001) position = destination;
+          const rate = 1 / 36;
+          const decay = Math.exp(-rate * dt);
+          const offset = position - destination;
+          const slope = velocity + rate * offset;
+          position = destination + (offset + slope * dt) * decay;
+          velocity = (velocity - rate * slope * dt) * decay;
+          if (
+            Math.abs(destination - position) < 0.001 &&
+            Math.abs(velocity) < 0.00003
+          ) {
+            position = destination;
+            velocity = 0;
+          }
           draw(position);
-          pending = position === destination ? 0 : requestAnimationFrame(tick);
+          pending =
+            position === destination && velocity === 0
+              ? 0
+              : requestAnimationFrame(tick);
         }
         function update(t: ScrollTrigger) {
           destination = t.progress * count;
           if (!touch || Math.abs(destination - position) > 0.65) {
             position = destination;
+            velocity = 0;
             draw(position);
           } else if (!pending) {
             last = performance.now() - 16;
@@ -162,6 +183,7 @@ export default function Home() {
                 videos.current[i] = el;
               }}
               hidden={idx !== i}
+              data-touch={quality === "touch"}
               muted
               playsInline
               preload={idx === i || warm === i ? "auto" : "none"}
