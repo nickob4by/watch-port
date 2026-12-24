@@ -34,10 +34,13 @@ export default function Home() {
       { motion: "(prefers-reduced-motion: no-preference)", all: "all" },
       (ctx) => {
         const animate = !!ctx.conditions?.motion;
+        const touch = animate && matchMedia("(pointer: coarse)").matches;
         setQuality(
-          matchMedia("(min-width: 960px) and (pointer: fine)").matches
-            ? "large"
-            : "scroll",
+          touch
+            ? "touch"
+            : matchMedia("(min-width: 960px) and (pointer: fine)").matches
+              ? "large"
+              : "scroll",
         );
         setMotion(animate);
         const smooth =
@@ -49,8 +52,7 @@ export default function Home() {
         smooth?.on("scroll", ScrollTrigger.update);
         let active = -1;
         let warmed = -1;
-        function draw(t: ScrollTrigger) {
-          const progress = t.progress * count;
+        function draw(progress: number) {
           const i = Math.min(count - 1, Math.floor(progress));
           const p = progress - i;
           if (active !== i) {
@@ -65,28 +67,57 @@ export default function Home() {
           }
           const clip = videos.current[i];
           if (!clip) return;
-          clip.style.opacity = String(
-            animate
+          const opacity = String(
+            animate && !touch
               ? Math.max(
                   0.65,
                   Math.min(1, i ? p * 12 : 1, i < count - 1 ? (1 - p) * 12 : 1),
                 )
               : 1,
           );
+          if (clip.style.opacity !== opacity) clip.style.opacity = opacity;
           if (animate) {
-            targets.current[i] = gsap.utils.clamp(0, 1, (p - 0.08) / 0.76);
+            targets.current[i] = gsap.utils.clamp(
+              0,
+              1,
+              touch ? (p - 0.015) / 0.94 : (p - 0.08) / 0.76,
+            );
             seek(i);
+          }
+        }
+        // Keep native momentum. Smooth only the playhead between sparse touch events.
+        let position = 0,
+          destination = 0,
+          pending = 0,
+          last = 0;
+        function tick(now: number) {
+          const dt = Math.max(1, Math.min(50, now - last));
+          last = now;
+          position += (destination - position) * (1 - Math.exp(-dt / 55));
+          if (Math.abs(destination - position) < 0.001) position = destination;
+          draw(position);
+          pending = position === destination ? 0 : requestAnimationFrame(tick);
+        }
+        function update(t: ScrollTrigger) {
+          destination = t.progress * count;
+          if (!touch || Math.abs(destination - position) > 0.65) {
+            position = destination;
+            draw(position);
+          } else if (!pending) {
+            last = performance.now() - 16;
+            pending = requestAnimationFrame(tick);
           }
         }
         const trigger = ScrollTrigger.create({
           trigger: "main",
           start: "top top",
           end: "bottom bottom",
-          onUpdate: draw,
-          onRefresh: draw,
+          onUpdate: update,
+          onRefresh: update,
         });
-        draw(trigger);
+        update(trigger);
         return () => {
+          cancelAnimationFrame(pending);
           trigger.kill();
           smooth?.destroy();
         };
@@ -99,7 +130,8 @@ export default function Home() {
     window.scrollTo({
       top:
         ((document.documentElement.scrollHeight - innerHeight) *
-          (((i + count) % count) + 0.09)) /
+          (((i + count) % count) +
+            (matchMedia("(pointer: coarse)").matches ? 0.02 : 0.09))) /
         count,
     });
   }
