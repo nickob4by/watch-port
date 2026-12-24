@@ -10,6 +10,12 @@
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
   const videos = Array.from(document.querySelectorAll(".stage video"));
+  videos.forEach((clip) => {
+    clip.muted = true;
+    clip.defaultMuted = true;
+    clip.playsInline = true;
+    clip.setAttribute("webkit-playsinline", "");
+  });
   const article = document.getElementById("watch-card");
   const indexEl = document.getElementById("watch-index");
   const labelEl = document.getElementById("watch-label");
@@ -41,9 +47,8 @@
         const nextSrc = "/" + w.file + "-" + quality + ".mp4";
         if (clip.getAttribute("src") !== nextSrc) {
           clip.setAttribute("src", nextSrc);
-          clip.load();
         }
-      } else {
+      } else if (clip.hasAttribute("src")) {
         clip.removeAttribute("src");
         clip.load();
       }
@@ -80,7 +85,7 @@
 
   function seek(i) {
     const clip = videos[i];
-    if (!clip || clip.seeking || !Number.isFinite(clip.duration)) return;
+    if (!clip || clip.seeking || clip.readyState < 1 || !Number.isFinite(clip.duration)) return;
     const time = targets[i] * (clip.duration - frame);
     // Seek inside the frame, away from rounding boundaries in mobile decoders.
     const target =
@@ -184,8 +189,39 @@
     });
   }
 
+  let unlockDone = false;
+  function detachUnlock() {
+    if (!unlockDone) return;
+    window.removeEventListener("touchstart", unlockVideos);
+    window.removeEventListener("pointerdown", unlockVideos);
+    window.removeEventListener("click", unlockVideos);
+  }
+  function unlockVideos() {
+    if (unlockDone || !animate) return;
+    videos.forEach((clip, i) => {
+      if (failed[i] || !clip.getAttribute("src") || clip.dataset.unlocked === "true") return;
+      clip.muted = true;
+      clip.defaultMuted = true;
+      clip.playsInline = true;
+      const p = clip.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          clip.dataset.unlocked = "true";
+          clip.pause();
+          seek(i);
+          if (videos.every((v, idx) => failed[idx] || v.dataset.unlocked === "true")) {
+            unlockDone = true;
+            detachUnlock();
+          }
+        }).catch(() => {});
+      }
+    });
+  }
+
   videos.forEach((clip, i) => {
     clip.addEventListener("loadedmetadata", () => seek(i));
+    clip.addEventListener("loadeddata", () => seek(i));
+    clip.addEventListener("canplay", () => seek(i));
     clip.addEventListener("seeked", () => seek(i));
     clip.addEventListener("error", () => {
       if (!failed[i]) {
@@ -195,6 +231,10 @@
       }
     });
   });
+
+  window.addEventListener("touchstart", unlockVideos, { passive: true });
+  window.addEventListener("pointerdown", unlockVideos, { passive: true });
+  window.addEventListener("click", unlockVideos, { passive: true });
 
   prevBtn?.addEventListener("click", () => go(active - 1));
   nextBtn?.addEventListener("click", () => go(active + 1));

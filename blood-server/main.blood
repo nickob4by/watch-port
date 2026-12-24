@@ -82,7 +82,7 @@ pub fn render_index() -> http.SafeHtml {
         let w = list[i]
         let poster = "/${w.file}-hd.jpg"
         let preload = if i == 0 { "auto" } else { "none" }
-        b.raw("<video muted playsinline preload=\"$preload\"")
+        b.raw("<video muted playsinline webkit-playsinline preload=\"$preload\"")
         if i != 0 { b.raw(" hidden") }
         b.raw(" aria-label=\"")
         b.text(w.model)
