@@ -1,0 +1,241 @@
+namespace watch_port
+
+@derive(std.Json)
+pub struct Watch {
+    pub file: str
+    pub title_first: str
+    pub title_second: str
+    pub label: str
+    pub reference: str
+    pub details: Vec<str>
+    pub model: str
+}
+
+pub fn watches() -> Vec<Watch> {
+    [
+        Watch {
+            file: "chronograph"
+            title_first: "Alarm"
+            title_second: "Chronograph"
+            label: "Seiko"
+            reference: "Ref. 7T62-0BH0"
+            details: ["Quartz", "100 m"]
+            model: "Seiko Alarm Chronograph 7T62-0BH0"
+        },
+        Watch {
+            file: "military"
+            title_first: "Railway"
+            title_second: "Time"
+            label: "Seiko 5"
+            reference: "Ref. 7009-3180"
+            details: ["Automatic", "24-hour dial"]
+            model: "Seiko 5 Railway Time 7009-3180"
+        },
+        Watch {
+            file: "citizen"
+            title_first: "Automatic"
+            title_second: "Day-Date"
+            label: "Citizen"
+            reference: "Cal. 8200"
+            details: ["Black dial", "Gold markers"]
+            model: "Citizen Automatic 8200 Day-Date"
+        },
+    ]
+}
+
+fn pad2(n: u64) -> str {
+    if n < 10 { "0$n" } else { "$n" }
+}
+
+fn join_details(items: Vec<str>) -> str {
+    let out = ""
+    let i: u64 = 0
+    while i < items.len() {
+        if i > 0 { out = "$out · " }
+        out = "$out${items[i]}"
+        i = i + 1
+    }
+    out
+}
+
+pub fn render_index() -> http.SafeHtml {
+    let list = watches()
+    let first = list[0]
+    let total = pad2(list.len())
+    let json_data = std.json.encode(list)
+
+    let b = http.HtmlBuf.new()
+    b.raw("<!doctype html>\n<html lang=\"en\">\n<head>\n")
+    b.raw("<meta charset=\"utf-8\">\n")
+    b.raw("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+    b.raw("<title>Time Kept — Private Watch Collection</title>\n")
+    b.raw("<link rel=\"stylesheet\" href=\"/static/style.css\">\n")
+    b.raw("</head>\n<body>\n<main>\n<section>\n")
+
+    b.raw("<header>\n<b>Time <em>Kept</em></b>\n<span>Private collection</span>\n")
+    b.raw("<a href=\"https://www.facebook.com/n1ckobaby\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"Inquire on Facebook (opens in a new tab)\">Inquire ↗</a>\n")
+    b.raw("</header>\n")
+
+    b.raw("<div class=\"stage\">\n")
+    let i: u64 = 0
+    while i < list.len() {
+        let w = list[i]
+        let poster = "/${w.file}-hd.jpg"
+        let preload = if i == 0 { "auto" } else { "none" }
+        b.raw("<video muted playsinline preload=\"$preload\"")
+        if i != 0 { b.raw(" hidden") }
+        b.raw(" aria-label=\"")
+        b.text(w.model)
+        b.raw("\" poster=\"$poster\"></video>\n")
+        i = i + 1
+    }
+    b.raw("</div>\n")
+
+    b.raw("<article id=\"watch-card\" aria-live=\"polite\">\n")
+    b.raw("<small><span id=\"watch-index\">№ 01 </span><i aria-hidden=\"true\"></i><span id=\"watch-label\">")
+    b.text(first.label)
+    b.raw("</span></small>\n")
+    b.raw("<h1 id=\"watch-title\" aria-label=\"")
+    b.text("${first.label} ${first.title_first} ${first.title_second}")
+    b.raw("\">")
+    b.text(first.title_first)
+    b.raw(" <em>")
+    b.text(first.title_second)
+    b.raw("</em></h1>\n")
+    b.raw("<p id=\"watch-meta\">")
+    b.text(first.reference)
+    b.raw(" <span aria-hidden=\"true\">·</span> ")
+    b.text(join_details(first.details))
+    b.raw("</p>\n</article>\n")
+
+    b.raw("<footer>\n<nav aria-label=\"Watch collection\">\n")
+    b.raw("<button id=\"watch-prev\" type=\"button\" aria-label=\"Previous watch\">←</button>")
+    b.raw("<span id=\"watch-counter\"> 01　/　$total </span>")
+    b.raw("<button id=\"watch-next\" type=\"button\" aria-label=\"Next watch\">→</button>\n")
+    b.raw("</nav>\n</footer>\n")
+
+    b.raw("</section>\n</main>\n")
+    b.raw("<script id=\"watch-data\" type=\"application/json\">")
+    b.raw(json_data)
+    b.raw("</script>\n")
+    b.raw("<script src=\"/static/app.js\" defer></script>\n")
+    b.raw("</body>\n</html>\n")
+    b.finish()
+}
+
+fn asset_options(cache: str) -> http.FileOptions {
+    http.FileOptions {
+        index: .None
+        cache_control: .Some(cache.clone())
+        symlinks: .Forbid
+        redirect_trailing_slash: false
+        max_buffered_bytes: 16_777_216u64
+        nosniff: true
+        sniff_content_type: true
+    }
+}
+
+fn is_safe_single_name(name: str) -> bool {
+    if name.len() == 0 { return false }
+    if name == "." || name == ".." { return false }
+    let i: u64 = 0
+    while i < name.len() {
+        let ch = name.byte(i)
+        if ch == 47u8 || ch == 92u8 || ch == 0u8 { return false }
+        i = i + 1
+    }
+    true
+}
+
+fn serve_watch_file(dir: str, name: str, req: http.Request, cache: str) -> http.Response needs { std.sys.Fs } {
+    if !is_safe_single_name(name) {
+        return http.Response.text(404, "not found\n")
+    }
+    let root = std.path.OsPath.from_str(dir)
+    http.serve_file(root, "/$name", req, asset_options(cache))
+}
+
+layer WatchApp: http.App needs { std.sys.Fs } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/", 0)?
+        b.add(.Head, "/", 1)?
+        b.add(.Get, "/api/watches", 2)?
+        b.add(.Get, "/static/{file}", 3)?
+        b.add(.Head, "/static/{file}", 4)?
+        b.add(.Get, "/{file}", 5)?
+        b.add(.Head, "/{file}", 6)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(answer) {
+            return answer
+        }
+        match req.route_id {
+            0 | 1 => http.Response.html(200, render_index())
+            2 => http.Response.json(200, watches())
+            3 | 4 => {
+                let name = req.param(0) ?? ""
+                serve_watch_file("static", name, req, "no-cache")
+            }
+            5 | 6 => {
+                let name = req.param(0) ?? ""
+                serve_watch_file("../public", name, req, "public, max-age=86400")
+            }
+            _ => http.Response.text(404, "not found\n")
+        }
+    }
+}
+
+fn export_static(dir: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("$dir/api")?
+    let html = render_index().into_str()
+    let data = std.json.encode(watches())
+    std.sys.write_text("$dir/index.html", html)?
+    std.sys.write_text("$dir/api/watches.json", data)?
+    std.sys.Stdio.eprintln("Exported static assets to $dir")
+}
+
+pub fn main() fails { std.sys.IoError, http.RouteConflict } {
+    provide { std.sys.Host, WatchApp } {
+        let args = std.os.args()
+        if args.len() > 0 && args[0] == "--export" {
+            let out_dir = if args.len() > 1 { args[1] } else { "dist" }
+            export_static(out_dir)?
+            return
+        }
+        let port: u16 = 3000u16
+        let listener = http.listen(port)?
+        defer { std.sys.Net.close(move listener) ?? () }
+        let signals = std.sys.Signals.open([.Int, .Term])?
+        defer signals.close() ?? ()
+        std.sys.Stdio.eprintln("Time Kept (Blood) listening at http://127.0.0.1:$port")
+        http.serve_on_signals(listener, signals, http.ServeOptions {}, { _ => .Continue })?
+    }
+}
+
+test "renders watch catalog html" {
+    let html = render_index().into_str()
+    assert html.contains("Time <em>Kept</em>")
+    assert html.contains("chronograph-hd.jpg")
+    assert html.contains("military-hd.jpg")
+    assert html.contains("citizen-hd.jpg")
+    assert html.contains("/static/app.js")
+}
+
+test "watch list has three pieces" {
+    let list = watches()
+    assert list.len() == 3
+    assert list[0].file == "chronograph"
+    assert list[2].reference == "Cal. 8200"
+}
+
+test "routes compile and serve index and api" {
+    provide { std.sys.MemFs, WatchApp } {
+        let index = http.call(.Get, "/")
+        assert index.status == 200u16
+        let api = http.call(.Get, "/api/watches")
+        assert api.status == 200u16
+        let missing = http.call(.Get, "/nope/nested/path")
+        assert missing.status == 404u16
+    }
+}

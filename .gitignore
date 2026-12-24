@@ -8,3 +8,4 @@ next-env.d.ts
 threejs.toml
 masks.py
 process-clips.py
+/dist/

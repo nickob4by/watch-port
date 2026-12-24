@@ -1,0 +1,40 @@
+{
+  "framework": null,
+  "installCommand": "true",
+  "buildCommand": "mkdir -p dist && cp -r public/. dist/ && cp -r blood-server/dist/. dist/ && cp -r blood-server/static dist/static",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/api/watches",
+      "destination": "/api/watches.json"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)\\.(mp4|jpg)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    },
+    {
+      "source": "/static/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    }
+  ]
+}
