@@ -14,6 +14,8 @@ export default function Home() {
   const targets = useRef(pieces.map(() => 0));
   const [failed, setFailed] = useState(pieces.map(() => false));
   const [motion, setMotion] = useState(false);
+  const [quality, setQuality] = useState("scroll");
+  const [warm, setWarm] = useState(0);
   const [idx, setIndex] = useState(0);
   const watch = pieces[idx];
 
@@ -32,6 +34,11 @@ export default function Home() {
       { motion: "(prefers-reduced-motion: no-preference)", all: "all" },
       (ctx) => {
         const animate = !!ctx.conditions?.motion;
+        setQuality(
+          matchMedia("(min-width: 960px) and (pointer: fine)").matches
+            ? "large"
+            : "scroll",
+        );
         setMotion(animate);
         const smooth =
           animate && matchMedia("(pointer:fine)").matches
@@ -40,11 +47,22 @@ export default function Home() {
               })
             : null;
         smooth?.on("scroll", ScrollTrigger.update);
+        let active = -1;
+        let warmed = -1;
         function draw(t: ScrollTrigger) {
           const progress = t.progress * count;
           const i = Math.min(count - 1, Math.floor(progress));
           const p = progress - i;
-          setIndex(i);
+          if (active !== i) {
+            active = i;
+            setIndex(i);
+          }
+          // Buffer the approaching watch while the current one is still visible.
+          const neighbor = p > 0.55 ? i + 1 : p < 0.25 ? i - 1 : i;
+          if (neighbor !== warmed) {
+            warmed = neighbor;
+            setWarm(neighbor);
+          }
           const clip = videos.current[i];
           if (!clip) return;
           clip.style.opacity = String(
@@ -56,8 +74,6 @@ export default function Home() {
               : 1,
           );
           if (animate) {
-            // Keep the poster visible until the visitor begins exploring.
-            if (progress > 0 && clip.preload !== "auto") clip.preload = "auto";
             targets.current[i] = gsap.utils.clamp(0, 1, (p - 0.08) / 0.76);
             seek(i);
           }
@@ -116,9 +132,13 @@ export default function Home() {
               hidden={idx !== i}
               muted
               playsInline
-              preload="none"
+              preload={idx === i || warm === i ? "auto" : "none"}
               aria-label={model}
-              src={motion && !failed[i] ? "/" + file + "-hd.mp4" : undefined}
+              src={
+                motion && !failed[i]
+                  ? "/" + file + "-" + quality + ".mp4"
+                  : undefined
+              }
               poster={"/" + file + "-hd.jpg"}
               onLoadedMetadata={() => seek(i)}
               onSeeked={() => seek(i)}
