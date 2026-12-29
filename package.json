@@ -5,7 +5,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "airweb:build": "node airweb/build.mjs",
+    "bench": "node airweb/bench.mjs"
   },
   "dependencies": {
     "gsap": "^3.15.1",

@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "installCommand": "echo skip-install",
+  "buildCommand": "npm run airweb:build",
+  "outputDirectory": "airweb/dist"
+}

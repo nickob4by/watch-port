@@ -1,0 +1,210 @@
+{
+  "summary": {
+    "nextjs": {
+      "dclMsMedian": 71.7,
+      "loadMsMedian": 175.6,
+      "fcpMsMedian": 148,
+      "jsHeapKBMedian": 4039.9,
+      "requests": 17,
+      "transferBytes": 195840,
+      "decodedBytes": 612714,
+      "errors": 0
+    },
+    "airweb": {
+      "dclMsMedian": 70.6,
+      "loadMsMedian": 79.1,
+      "fcpMsMedian": 92,
+      "jsHeapKBMedian": 1270.3,
+      "requests": 5,
+      "transferBytes": 10047,
+      "decodedBytes": 9747,
+      "errors": 0
+    }
+  },
+  "parity": {
+    "nextjs": {
+      "initial": {
+        "h1": "Alarm Chronograph",
+        "nav": "\u2190 01 / 03 \u2192"
+      },
+      "second": {
+        "h1": "Railway Time",
+        "nav": "\u2190 02 / 03 \u2192"
+      },
+      "third": {
+        "h1": "Automatic Day-Date",
+        "nav": "\u2190 03 / 03 \u2192"
+      },
+      "overflows": {
+        "375x812": false,
+        "768x1024": false,
+        "1440x900": false
+      },
+      "reducedMotion": {
+        "animations": 0,
+        "videoSrcCount": 0
+      },
+      "errors": []
+    },
+    "airweb": {
+      "initial": {
+        "h1": "Alarm Chronograph",
+        "nav": "\u2190 01 / 03 \u2192"
+      },
+      "second": {
+        "h1": "Railway Time",
+        "nav": "\u2190 02 / 03 \u2192"
+      },
+      "third": {
+        "h1": "Automatic Day-Date",
+        "nav": "\u2190 03 / 03 \u2192"
+      },
+      "overflows": {
+        "375x812": false,
+        "768x1024": false,
+        "1440x900": false
+      },
+      "reducedMotion": {
+        "animations": 0,
+        "videoSrcCount": 0
+      },
+      "errors": []
+    }
+  },
+  "runs": {
+    "nextjs": [
+      {
+        "dclMs": 179.3,
+        "loadMs": 236.7,
+        "fcpMs": 204,
+        "requests": 17,
+        "transferBytes": 195840,
+        "decodedBytes": 612714,
+        "jsHeapBytes": 4137853,
+        "h1": "Alarm Chronograph",
+        "navText": "\u2190 01 / 03 \u2192",
+        "videoSrcCount": 2,
+        "errors": []
+      },
+      {
+        "dclMs": 61.1,
+        "loadMs": 304.4,
+        "fcpMs": 148,
+        "requests": 17,
+        "transferBytes": 195840,
+        "decodedBytes": 612714,
+        "jsHeapBytes": 4137905,
+        "h1": "Alarm Chronograph",
+        "navText": "\u2190 01 / 03 \u2192",
+        "videoSrcCount": 2,
+        "errors": []
+      },
+      {
+        "dclMs": 71.7,
+        "loadMs": 175.6,
+        "fcpMs": 168,
+        "requests": 17,
+        "transferBytes": 195840,
+        "decodedBytes": 612714,
+        "jsHeapBytes": 4136861,
+        "h1": "Alarm Chronograph",
+        "navText": "\u2190 01 / 03 \u2192",
+        "videoSrcCount": 2,
+        "errors": []
+      },
+      {
+        "dclMs": 49.1,
+        "loadMs": 132.1,
+        "fcpMs": 120,
+        "requests": 17,
+        "transferBytes": 195840,
+        "decodedBytes": 612714,
+        "jsHeapBytes": 4123957,
+        "h1": "Alarm Chronograph",
+        "navText": "\u2190 01 / 03 \u2192",
+        "videoSrcCount": 2,
+        "errors": []
+      },
+      {
+        "dclMs": 102.6,
+        "loadMs": 136,
+        "fcpMs": 124,
+        "requests": 17,
+        "transferBytes": 195840,
+        "decodedBytes": 612714,
+        "jsHeapBytes": 4136881,
+        "h1": "Alarm Chronograph",
+        "navText": "\u2190 01 / 03 \u2192",
+        "videoSrcCount": 2,
+        "errors": []
+      }
+    ],
+    "airweb": [
+      {
+        "dclMs": 71.7,
+        "loadMs": 80.2,
+        "fcpMs": 92,
+        "requests": 5,
+        "transferBytes": 10047,
+        "decodedBytes": 9747,
+        "jsHeapBytes": 1300795,
+        "h1": "Alarm Chronograph",
+        "navText": "\u2190 01 / 03 \u2192",
+        "videoSrcCount": 3,
+        "errors": []
+      },
+      {
+        "dclMs": 67.1,
+        "loadMs": 75,
+        "fcpMs": 96,
+        "requests": 5,
+        "transferBytes": 10047,
+        "decodedBytes": 9747,
+        "jsHeapBytes": 1300795,
+        "h1": "Alarm Chronograph",
+        "navText": "\u2190 01 / 03 \u2192",
+        "videoSrcCount": 3,
+        "errors": []
+      },
+      {
+        "dclMs": 69,
+        "loadMs": 76.2,
+        "fcpMs": 84,
+        "requests": 5,
+        "transferBytes": 10047,
+        "decodedBytes": 9747,
+        "jsHeapBytes": 1300795,
+        "h1": "Alarm Chronograph",
+        "navText": "\u2190 01 / 03 \u2192",
+        "videoSrcCount": 3,
+        "errors": []
+      },
+      {
+        "dclMs": 70.6,
+        "loadMs": 79.1,
+        "fcpMs": 100,
+        "requests": 5,
+        "transferBytes": 10047,
+        "decodedBytes": 9747,
+        "jsHeapBytes": 1300795,
+        "h1": "Alarm Chronograph",
+        "navText": "\u2190 01 / 03 \u2192",
+        "videoSrcCount": 3,
+        "errors": []
+      },
+      {
+        "dclMs": 71.5,
+        "loadMs": 80.6,
+        "fcpMs": 92,
+        "requests": 5,
+        "transferBytes": 10047,
+        "decodedBytes": 9747,
+        "jsHeapBytes": 1300795,
+        "h1": "Alarm Chronograph",
+        "navText": "\u2190 01 / 03 \u2192",
+        "videoSrcCount": 3,
+        "errors": []
+      }
+    ]
+  }
+}

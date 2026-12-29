@@ -1,0 +1,86 @@
+{
+  "timestamp": "2026-12-29T08:26:24.584Z",
+  "node": "v26.13.1",
+  "source": {
+    "nextjs": {
+      "raw": 13955,
+      "gzip": 4861,
+      "brotli": 4154,
+      "lines": 624,
+      "files": 4
+    },
+    "airweb": {
+      "raw": 10250,
+      "gzip": 3985,
+      "brotli": 3392,
+      "lines": 47,
+      "files": 1
+    }
+  },
+  "output": {
+    "nextjs": {
+      "html": {
+        "raw": 6749,
+        "gzip": 2382,
+        "brotli": 1957
+      },
+      "js": {
+        "raw": 713849,
+        "gzip": 228409,
+        "brotli": 198402,
+        "fileCount": 7
+      },
+      "css": {
+        "raw": 4710,
+        "gzip": 1709,
+        "brotli": 1427,
+        "fileCount": 1
+      },
+      "total": {
+        "raw": 725308,
+        "gzip": 232500,
+        "brotli": 201786
+      },
+      "assetRequests": 9
+    },
+    "airweb": {
+      "total": {
+        "raw": 9747,
+        "gzip": 3929,
+        "brotli": 3274
+      },
+      "assetRequests": 1
+    },
+    "reduction": {
+      "raw": "98.7%",
+      "gzip": "98.3%",
+      "brotli": "98.4%"
+    }
+  },
+  "compileMs": {
+    "airwebWarmMedian": 0.073,
+    "airwebWarmP95": 0.136,
+    "airwebColdCliMedian": 150.7
+  },
+  "dependencies": {
+    "nextjsRuntimeDeps": [
+      "gsap",
+      "lenis",
+      "next",
+      "react",
+      "react-dom"
+    ],
+    "nextjsDevDeps": [
+      "@types/node",
+      "@types/react",
+      "@types/react-dom",
+      "typescript"
+    ],
+    "nodeModulesPackages": 30,
+    "airwebRuntimeDeps": []
+  },
+  "sharedMedia": {
+    "fileCount": 15,
+    "bytes": 58811455
+  }
+}
